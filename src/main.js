@@ -95,7 +95,13 @@ if (riverObjects) {
             toast("error", "Could not load forecast range");
             return;
         }
-        const { first, last } = range;
+        const { first, last, newest } = range;
+        if (!first || !last) {
+            toast("error", newest
+                ? "Not enough forecasts for this location"
+                : "No forecasts available for this location");
+            return;
+        }
 
         if (calendar) calendar.destroy();
         calendar = new Calendar(document.getElementById('calendar'), {

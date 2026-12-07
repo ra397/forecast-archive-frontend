@@ -3,7 +3,7 @@ const ENDPOINTS = {
     forecasts: '/ifis2025/api3/hydrograph/data',
     forecastRange: '/ifis2025/api3/hydrograph/range',
     ifcObserved: '/api/riversensor/',
-    usgsObserved: '//api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items',
+    usgsObserved: 'https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items',
 };
 
 const API_KEYS = {
@@ -62,9 +62,8 @@ async function fetchUsgsSeries(src_id, parameterCode, start, end) {
     let url = `${ENDPOINTS.usgsObserved}?${params}`;
 
     while (url) {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`USGS ${parameterCode}: HTTP ${res.status}`);
-        const json = await res.json();
+        const json = await fetchJson(url, `USGS ${parameterCode} observed`);
+        if (!json) return null;
 
         for (const { properties } of json.features ?? []) {
             const v = Number(properties.value);
@@ -81,9 +80,8 @@ const byTime = (a, b) => Date.parse(a) - Date.parse(b);
 const fixTimestamp = (t) => t.replace(/([+-]\d{2})$/, "$1:00");
 
 async function fetchIfcObserved(src_id, start, end) {
-    const res = await fetch(`${ENDPOINTS.ifcObserved}/${src_id}/data/${start}/${end}`);
-    if (!res.ok) throw new Error(`IFC ${src_id}: HTTP ${res.status}`);
-    const json = await res.json();
+    const json = await fetchJson(`${ENDPOINTS.ifcObserved}/${src_id}/data/${start}/${end}`, `IFC ${src_id} observed`);
+    if (!json) return null;
 
     const gauge = Number(json.gaugeElevation);
     const rows = (json.observed ?? [])
