@@ -104,6 +104,10 @@ if (riverObjects) {
         });
 
         await load(id, markerType, srcId, last);
+
+        if (selectedRvrObj) selectedRvrObj.markers.restoreStyle(selectedRvrObj.id);
+        selectedRvrObj = { id, markers };
+        selectedRvrObj.markers.changeStyle(id, circleSvg("#BE5103", 40), 40, { zIndex: 1 });
     });
 } else {
     toast("error", "Could not load river objects");
