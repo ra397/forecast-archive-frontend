@@ -1,0 +1,19 @@
+#panel {
+    position: absolute;
+    top: 1ch;
+    right: 20ch;
+    z-index: 1;
+    display: none;
+    width: fit-content;
+    background-color: white;
+
+    --color: #000000;
+}
+
+.panel-plot {
+    position: relative;
+}
+
+#panel.active {
+    display: block !important;
+}
