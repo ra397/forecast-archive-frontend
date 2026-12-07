@@ -1,7 +1,7 @@
 #panel {
     position: absolute;
     top: 1ch;
-    right: 20ch;
+    right: 1ch;
     z-index: 1;
     display: none;
     width: fit-content;

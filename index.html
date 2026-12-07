@@ -8,8 +8,15 @@
   </head>
   <body>
     <div id="panel">
-      <label id="calendar-container">
-        Forecast Issue Time: <input id="calendar">
+      <div id="calendar-container">
+        <label for="calendar">Forecast Issue Time:</label>
+        <input id="calendar">
+      </div>
+      <label id="variable-select">
+        <select name="variable">
+          <option value="discharge" selected>Flow</option>
+          <option value="stage">Stage</option>
+        </select>
       </label>
     </div>
     <div id="map"></div>

@@ -1,5 +1,5 @@
 import { map } from './map.js';
-import { getRiverObjects, getForecasts, getForecastRange } from "./api.js";
+import { getRiverObjects, getForecasts, getForecastRange, getObserved } from "./api.js";
 import { Markers } from "./markers.js";
 import { toast } from "./toast.js";
 import { Panel } from "./panel.js";
@@ -10,9 +10,7 @@ const DEFAULT_NUM_FORECASTS = 6;
 const DEFAULT_STEP = 1;
 
 // Initialize Panel
-const panel = new Panel(document.getElementById('panel'), {
-    overlay: document.getElementById('calendar-container'),
-});
+const panel = new Panel(document.getElementById('panel'));
 
 // Initialize River Objects
 let selectedRvrObj = null;
@@ -26,19 +24,72 @@ function clearSelection() {
 const circleSvg = (fill, size = 30) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 40 40">
         <circle cx="20" cy="20" r="7" fill="${fill}" stroke="white" stroke-width="1.5"/>
         </svg>`;
+
+// Variable selection (discharge | stage)
+const variableSelectEl = document.querySelector("#variable-select select");
+const getVariable = () => variableSelectEl.value || "discharge";
+
+// Last loaded data, so the plot can be redrawn without refetching
+let current = null; // { id, data, observed }
+let requestSeq = 0;
+
+function render() {
+    if (!current) return;
+    const v = getVariable();
+    panel.clear();
+    for (const f of current.data.forecasts) {
+        const xs = hourlyUnixTimes(f.issued, f.discharge.length);
+        if (!panel.add(f.issued, { x: xs, y: f[v] }, false)) toast("error", "Too many forecasts to plot");
+    }
+    if (current.observed) panel.add(current.id, { x: current.observed.timestamps, y: current.observed[v] }, true);
+    panel.show();
+}
+
+async function load(id, markerType, srcId, issued) {
+    const seq = ++requestSeq;
+
+    const data = await getForecasts(id, issued, DEFAULT_NUM_FORECASTS, DEFAULT_STEP);
+    if (seq !== requestSeq) return;
+    if (!data) return toast("error", "Could not load forecasts");
+
+    const last = data.forecasts.at(-1);
+    const xs = hourlyUnixTimes(last.issued, last.discharge.length);
+    const ymd = (t) => new Date(t * 1000).toLocaleDateString("en-CA").replaceAll("-", "");
+
+    const observed = await getObserved(markerType, srcId, ymd(xs[0]), ymd(xs.at(-1)));
+    if (seq !== requestSeq) return;
+    if (!observed) toast("error", "Could not load observed data");
+
+    current = { id, data, observed };
+    render();
+}
+
+variableSelectEl.addEventListener("change", render);
+
 const riverObjects = await getRiverObjects();
+
 if (riverObjects) {
+    const ifisIntoSrcId = new Map();
+
     const ifcSensors = new Markers(map, circleSvg("#0000d9"), 30);
     const usgsGauges = new Markers(map, circleSvg("#22864a"), 30);
 
     for (const obj of riverObjects) {
-        const {ifis_id, src, lat, lng, status } = obj;
+        const {ifis_id, src, src_id, lat, lng, status } = obj;
         if (status !== 1) continue;
         if (src === "ifc_rs") ifcSensors.add(ifis_id, lat, lng);
         if (src === "usgs_rs") usgsGauges.add(ifis_id, lat, lng);
+        ifisIntoSrcId.set(ifis_id, src_id);
     }
 
+    let calendar = null;
+
     Markers.onGlobalClick(async (id, markers) => {
+        const markerType = markers === ifcSensors ? "ifc_rs"
+            : markers === usgsGauges ? "usgs_rs"
+                : null;
+        const srcId = ifisIntoSrcId.get(id);
+
         const range = await getForecastRange(id, DEFAULT_NUM_FORECASTS, DEFAULT_STEP);
         if (!range) {
             toast("error", "Could not load forecast range");
@@ -46,41 +97,13 @@ if (riverObjects) {
         }
         const { first, last } = range;
 
-        const calendar = new Calendar(document.getElementById('calendar'), {
+        if (calendar) calendar.destroy();
+        calendar = new Calendar(document.getElementById('calendar'), {
             min: first.replace(' ', 'T'), max: last.replace(' ', 'T'), value: last.replace(' ', 'T'),
-            onChange: async (value) => {
-                console.log("value changed to", value);
-                const data = await getForecasts(id, value, DEFAULT_NUM_FORECASTS, DEFAULT_STEP);
-                if (!data) {
-                    toast("error", "Could not load forecasts");
-                    return;
-                }
-                panel.clear();
-                data.forecasts.forEach((f) => {
-                    const xs = hourlyUnixTimes(f.issued, f.discharge.length);
-                    const ys = f.discharge; // TODO: change to read what the element says
-                    if (!panel.add(f.issued, { x: xs, y: ys }, false)) {
-                        toast("error", "Too many forecasts to plot");
-                    }
-                    panel.show();
-                });
-            }
+            onChange: (value) => load(id, markerType, srcId, value),
         });
 
-        const data = await getForecasts(id, last, DEFAULT_NUM_FORECASTS, DEFAULT_STEP);
-        if (!data) {
-            toast("error", "Could not load forecasts");
-            return;
-        }
-        panel.clear();
-        data.forecasts.forEach((f) => {
-            const xs = hourlyUnixTimes(f.issued, f.discharge.length);
-            const ys = f.discharge; // TODO: change to read what the element says
-            if (!panel.add(f.issued, { x: xs, y: ys }, false)) {
-                toast("error", "Too many forecasts to plot");
-            }
-            panel.show();
-        });
+        await load(id, markerType, srcId, last);
     });
 } else {
     toast("error", "Could not load river objects");

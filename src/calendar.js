@@ -88,11 +88,7 @@ export class Calendar {
         this.#popup.className = 'calendar-popup';
         this.#popup.setAttribute('role', 'dialog');
         this.#popup.addEventListener('click', (e) => this.#handleClick(e));
-        document.body.append(this.#popup);
-
-        const r = this.#input.getBoundingClientRect();
-        this.#popup.style.top = `${r.bottom + window.scrollY + 4}px`;
-        this.#popup.style.left = `${r.left + window.scrollX}px`;
+        this.#input.after(this.#popup);
         this.#render();
     }
 

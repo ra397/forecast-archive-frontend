@@ -21,13 +21,12 @@ export class Panel {
 
     #availableColors = [...blueToGreen24];
 
-    constructor(container, { overlay = null } = {}) {
+    constructor(container) {
         this.#container = container;
 
         // layout: main container -> [plot container, legend container]
         this.#plotContainer.className = "panel-plot";
         container.append(this.#plotContainer);
-        if (overlay) this.#plotContainer.append(overlay);
 
         Object.assign(this.#tooltip.style, {
             position: "absolute", top: "0", left: "0", zIndex: "10", pointerEvents: "none",

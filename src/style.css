@@ -12,6 +12,13 @@ body {
   height: 100vh;
 }
 
+#variable-select {
+  position: absolute;
+  top: 1ch;
+  left: 5ch;
+  z-index: 2;
+}
+
 .close-button {
   position: absolute;
   top: 0;
