@@ -7,10 +7,10 @@ import { hourlyUnixTimes } from "./util.js";
 import { Calendar } from "./calendar.js";
 
 const DEFAULT_NUM_FORECASTS = 6;
-const DEFAULT_STEP = 1;
+const DEFAULT_STEP = 4;
 
 // Initialize Panel
-const panel = new Panel(document.getElementById('panel'));
+const panel = new Panel(document.getElementById('panel'), DEFAULT_NUM_FORECASTS);
 
 // Initialize River Objects
 let selectedRvrObj = null;
@@ -39,9 +39,9 @@ function render() {
     panel.clear();
     for (const f of current.data.forecasts) {
         const xs = hourlyUnixTimes(f.issued, f.discharge.length);
-        if (!panel.add(f.issued, { x: xs, y: f[v] }, false)) toast("error", "Too many forecasts to plot");
+        if (!panel.add(f.issued, { x: xs, y: f[v] })) toast("error", "Too many forecasts to plot");
     }
-    if (current.observed) panel.add(current.id, { x: current.observed.timestamps, y: current.observed[v] }, true);
+    if (current.observed) panel.add(current.id, { x: current.observed.timestamps, y: current.observed[v] }, { dashed: false, color: "#000" });
     panel.show();
 }
 

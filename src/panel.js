@@ -8,6 +8,13 @@ const blueToGreen24 =
     "#008B53","#009648","#00A23C","#00AD31","#0BB429","#20B625","#36B922","#4BBB1E",
     "#61BD1A","#76C016","#8CC213","#A1C40F","#B7C70B","#CCC907","#E2CB04","#F7CE00"]
 
+function sampleEvenly(palette, n) {
+    if (n <= 1) return [palette[palette.length - 1]];
+    const last = palette.length - 1;
+    return Array.from({ length: n }, (_, i) =>
+        palette[Math.floor((i * last) / (n - 1))]);
+}
+
 export class Panel {
     #container;
     #entries = new Map();
@@ -19,9 +26,9 @@ export class Panel {
 
     #plotContainer = document.createElement("div");
 
-    #availableColors = [...blueToGreen24];
-
-    constructor(container) {
+    #numEntries;
+    #availableColors;
+    constructor(container, NUM_ENTRIES) {
         this.#container = container;
 
         // layout: main container -> [plot container, legend container]
@@ -36,30 +43,41 @@ export class Panel {
         this.#tooltip.hidden = true;
         this.#plotContainer.append(this.#tooltip);
         this.#plotContainer.addEventListener("mouseleave", () => this.#hideTooltip());
+
+        this.#numEntries = NUM_ENTRIES;
+        this.#availableColors = sampleEvenly(blueToGreen24, NUM_ENTRIES);
     }
 
-    add(id, series, dashed = false) {
+    add(id, series, { dashed = false, color = null } = {}) {
         const existing = this.#entries.get(id);
-        let color;
-        if (existing) {
+        let fromPool = false;
+        if (color) {
+            // do nothing
+        } else if (existing) {
             color = existing.color;
+            fromPool = existing.fromPool;
         } else {
             if (this.#availableColors.length === 0) return false; // out of colors
             color = this.#availableColors.pop();
+            fromPool = true;
         }
 
-        this.#entries.set(id, { series, color, dashed });
+        this.#entries.set(id, { series, color, dashed, fromPool });
         this.#render();
         return true;
     }
 
     remove(id) {
-        if (this.#entries.delete(id)) this.#render();
+        const entry = this.#entries.get(id);
+        if (!entry) return;
+        this.#entries.delete(id);
+        if (entry.fromPool) this.#availableColors.push(entry.color);
+        this.#render();
     }
 
     clear() {
         this.#entries.clear();
-        this.#availableColors = [...blueToGreen24]; // fresh palette for the next set
+        this.#availableColors = sampleEvenly(blueToGreen24, this.#numEntries);
         this.#render();
     }
 
