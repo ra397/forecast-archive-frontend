@@ -2,7 +2,8 @@ const ENDPOINTS = {
     riverObjects: '/ifis2025/api2/getRvrObj',
     forecasts: '/ifis2025/api3/hydrograph/data',
     forecastRange: '/ifis2025/api3/hydrograph/range',
-    ifcObserved: '/api/riversensor/',
+    // Dev: proxied by Vite (see vite.config.js). Prod: set in .env.production.
+    ifcObserved: (import.meta.env.VITE_IFC_OBSERVED_BASE ?? '/api/riversensor').replace(/\/+$/, ''),
     usgsObserved: 'https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items',
 };
 
@@ -94,7 +95,7 @@ async function fetchIfcObserved(src_id, start, end) {
         // Stage = gauge datum minus observed elevation.
         stage: rows.map((r) => {
             const e = Number(r.elevation);
-            return e != null && gauge != null ? +(gauge - e).toFixed(2) : e;
+            return e != null && gauge != null ? +(e).toFixed(2) : e;
         }),
     };
 }
