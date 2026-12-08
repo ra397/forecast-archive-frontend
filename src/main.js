@@ -14,13 +14,6 @@ const panel = new Panel(document.getElementById('panel'), DEFAULT_NUM_FORECASTS)
 
 // Initialize River Objects
 let selectedRvrObj = null;
-
-function clearSelection() {
-    if (!selectedRvrObj) return;
-    selectedRvrObj.markers.restoreStyle(selectedRvrObj.id);
-    selectedRvrObj = null;
-}
-
 const circleSvg = (fill, size = 30) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 40 40">
         <circle cx="20" cy="20" r="7" fill="${fill}" stroke="white" stroke-width="1.5"/>
         </svg>`;
@@ -32,6 +25,8 @@ const getVariable = () => variableSelectEl.value || "discharge";
 // Last loaded data, so the plot can be redrawn without refetching
 let current = null; // { id, data, observed }
 let requestSeq = 0;
+
+let currentIssueTime = null;
 
 function render() {
     if (!current) return;
@@ -103,13 +98,18 @@ if (riverObjects) {
             return;
         }
 
+        const issued = currentIssueTime ?? last.replace(' ', 'T');
+
         if (calendar) calendar.destroy();
         calendar = new Calendar(document.getElementById('calendar'), {
-            min: first.replace(' ', 'T'), max: last.replace(' ', 'T'), value: last.replace(' ', 'T'),
-            onChange: (value) => load(id, markerType, srcId, value),
+            min: first.replace(' ', 'T'), max: last.replace(' ', 'T'), value: issued,
+            onChange: (value) => {
+                currentIssueTime = value;
+                load(id, markerType, srcId, value);
+                },
         });
 
-        await load(id, markerType, srcId, last);
+        await load(id, markerType, srcId, issued);
 
         if (selectedRvrObj) selectedRvrObj.markers.restoreStyle(selectedRvrObj.id);
         selectedRvrObj = { id, markers };
