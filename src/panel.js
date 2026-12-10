@@ -75,6 +75,11 @@ export class Panel {
         this.#render();
     }
 
+    setNumEntries(n) {
+        this.#numEntries = n;
+        this.clear();
+    }
+
     clear() {
         this.#entries.clear();
         this.#availableColors = sampleEvenly(blueToGreen24, this.#numEntries);

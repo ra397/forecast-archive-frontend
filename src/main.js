@@ -6,11 +6,19 @@ import { Panel } from "./panel.js";
 import { hourlyUnixTimes } from "./util.js";
 import { Calendar } from "./calendar.js";
 
-const DEFAULT_NUM_FORECASTS = 6;
-const DEFAULT_STEP = 4;
+const numEl = document.getElementById("num-forecasts");
+const stepEl = document.getElementById("forecast-step");
+const refresh = () => selectedRvrObj && onMarkerClick(selectedRvrObj.id, selectedRvrObj.markers);
+numEl.addEventListener("change", refresh);
+stepEl.addEventListener("change", refresh);
+const numForecasts = () => Number(numEl.value);
+const step = () => Number(stepEl.value);
+
+numEl.value = 6;
+stepEl.value = 1;
 
 // Initialize Panel
-const panel = new Panel(document.getElementById('panel'), DEFAULT_NUM_FORECASTS);
+const panel = new Panel(document.getElementById('panel'), numForecasts());
 
 // Initialize River Objects
 let selectedRvrObj = null;
@@ -31,9 +39,9 @@ let currentIssueTime = null;
 function render() {
     if (!current) return;
     const v = getVariable();
-    panel.clear();
 
     const forecasts = current.data.forecasts;
+    panel.setNumEntries(forecasts.length);
     const baseIssued = forecasts[0]['issued'];
 
     for (const run of forecasts) {
@@ -49,7 +57,7 @@ function render() {
 async function load(id, markerType, srcId, issued) {
     const seq = ++requestSeq;
 
-    const data = await getForecasts(id, issued, DEFAULT_NUM_FORECASTS, DEFAULT_STEP);
+    const data = await getForecasts(id, issued, numForecasts(), step());
     if (seq !== requestSeq) return;
     if (!data) return toast("error", "Could not load forecasts");
 
@@ -69,14 +77,14 @@ async function load(id, markerType, srcId, issued) {
 
 variableSelectEl.addEventListener("change", render);
 
+let calendar = null;
+const ifcSensors = new Markers(map, circleSvg("#0000d9"), 30);
+const usgsGauges = new Markers(map, circleSvg("#22864a"), 30);
+const ifisIntoSrcId = new Map();
+
 const riverObjects = await getRiverObjects();
 
 if (riverObjects) {
-    const ifisIntoSrcId = new Map();
-
-    const ifcSensors = new Markers(map, circleSvg("#0000d9"), 30);
-    const usgsGauges = new Markers(map, circleSvg("#22864a"), 30);
-
     for (const obj of riverObjects) {
         const {ifis_id, src, src_id, lat, lng, status } = obj;
         if (status !== 1) continue;
@@ -84,47 +92,46 @@ if (riverObjects) {
         if (src === "usgs_rs") usgsGauges.add(ifis_id, lat, lng);
         ifisIntoSrcId.set(ifis_id, src_id);
     }
-
-    let calendar = null;
-
-    Markers.onGlobalClick(async (id, markers) => {
-        const markerType = markers === ifcSensors ? "ifc_rs"
-            : markers === usgsGauges ? "usgs_rs"
-                : null;
-        const srcId = ifisIntoSrcId.get(id);
-
-        const range = await getForecastRange(id, DEFAULT_NUM_FORECASTS, DEFAULT_STEP);
-        if (!range) {
-            toast("error", "Could not load forecast range");
-            return;
-        }
-        const { first, last, newest } = range;
-        if (!first || !last) {
-            toast("error", newest
-                ? "Not enough forecasts for this location"
-                : "No forecasts available for this location");
-            return;
-        }
-
-        const issued = currentIssueTime ?? last.replace(' ', 'T');
-
-        if (calendar) calendar.destroy();
-        calendar = new Calendar(document.getElementById('calendar'), {
-            min: first.replace(' ', 'T'), max: last.replace(' ', 'T'), value: issued,
-            onChange: (value) => {
-                currentIssueTime = value;
-                load(id, markerType, srcId, value);
-                },
-        });
-
-        await load(id, markerType, srcId, issued);
-
-        if (selectedRvrObj) selectedRvrObj.markers.restoreStyle(selectedRvrObj.id);
-        selectedRvrObj = { id, markers };
-        selectedRvrObj.markers.changeStyle(id, circleSvg("#BE5103", 40), 40, { zIndex: 1 });
-    });
+    Markers.onGlobalClick(onMarkerClick);
 } else {
     toast("error", "Could not load river objects");
+}
+
+async function onMarkerClick(id, markers) {
+    const markerType = markers === ifcSensors ? "ifc_rs"
+        : markers === usgsGauges ? "usgs_rs"
+            : null;
+    const srcId = ifisIntoSrcId.get(id);
+
+    const range = await getForecastRange(id, numForecasts(), step());
+    if (!range) {
+        toast("error", "Could not load forecast range");
+        return;
+    }
+    const { first, last, newest } = range;
+    if (!first || !last) {
+        toast("error", newest
+            ? "Not enough forecasts for this location"
+            : "No forecasts available for this location");
+        return;
+    }
+
+    const issued = currentIssueTime ?? last.replace(' ', 'T');
+
+    if (calendar) calendar.destroy();
+    calendar = new Calendar(document.getElementById('calendar'), {
+        min: first.replace(' ', 'T'), max: last.replace(' ', 'T'), value: issued,
+        onChange: (value) => {
+            currentIssueTime = value;
+            load(id, markerType, srcId, value);
+        },
+    });
+
+    await load(id, markerType, srcId, issued);
+
+    if (selectedRvrObj) selectedRvrObj.markers.restoreStyle(selectedRvrObj.id);
+    selectedRvrObj = { id, markers };
+    selectedRvrObj.markers.changeStyle(id, circleSvg("#BE5103", 40), 40, { zIndex: 1 });
 }
 
 function parseIssued(s) {

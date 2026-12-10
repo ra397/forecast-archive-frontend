@@ -13,14 +13,32 @@
         <label for="calendar">Forecast Issue Time:</label>
         <input id="calendar">
       </div>
-      <label id="variable-select">
-        <select name="variable">
-          <option value="discharge" selected>Flow</option>
-          <option value="stage">Stage</option>
-        </select>
-      </label>
+      <div id="panel-controls">
+        <label id="variable-select">
+          <select name="variable">
+            <option value="discharge" selected>Flow</option>
+            <option value="stage">Stage</option>
+          </select>
+        </label>
+        <label class="panel-control" title="Number of forecast runs to plot">
+          Runs
+          <input id="num-forecasts" type="number" min="1" step="1" inputmode="numeric">
+        </label>
+        <label class="panel-control" title="Hours between forecast runs">
+          every
+          <select id="forecast-step">
+            <option value="1">1h</option>
+            <option value="2">2h</option>
+            <option value="3">3h</option>
+            <option value="4">4h</option>
+            <option value="6">6h</option>
+            <option value="12">12h</option>
+            <option value="24">24h</option>
+          </select>
+        </label>
+      </div>
     </div>
-    <div id="map"></div>
+  <div id="map"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

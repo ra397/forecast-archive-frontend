@@ -12,11 +12,31 @@ body {
   height: 100vh;
 }
 
-#variable-select {
+#panel-controls {
   position: absolute;
   top: 1ch;
-  left: 5ch;
+  left: 7ch;
   z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  font-size: 0.8em;
+}
+
+#panel-controls select,
+#panel-controls input {
+  font: inherit;
+}
+
+.panel-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  white-space: nowrap;
+}
+
+#num-forecasts {
+  width: 5ch;
 }
 
 .close-button {
