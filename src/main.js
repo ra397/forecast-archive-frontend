@@ -61,6 +61,8 @@ async function load(id, markerType, srcId, issued) {
     if (seq !== requestSeq) return;
     if (!data) return toast("error", "Could not load forecasts");
 
+    if (!data.forecasts?.length) return toast("warning", "No forecasts for this date");
+
     const last = data.forecasts.at(-1);
     const xs = hourlyUnixTimes(last.issued, last.discharge.length);
     const ymd = (t) => new Date(t * 1000).toLocaleDateString("en-CA").replaceAll("-", "");
@@ -73,6 +75,8 @@ async function load(id, markerType, srcId, issued) {
 
     current = { id, data, observed };
     render();
+
+    if (data.forecasts.length < numForecasts()) toast("warning", `Only ${data.forecasts.length} of ${numForecasts()} forecasts available for this date`);
 }
 
 variableSelectEl.addEventListener("change", render);
@@ -109,18 +113,18 @@ async function onMarkerClick(id, markers) {
         return;
     }
     const { first, last, newest } = range;
-    if (!first || !last) {
-        toast("error", newest
-            ? "Not enough forecasts for this location"
-            : "No forecasts available for this location");
+    if (!newest) {
+        toast("error", "No forecasts available for this location");
         return;
     }
 
-    const issued = currentIssueTime ?? last.replace(' ', 'T');
+    const max = (last ?? newest).replace(' ', 'T');
+    const min = (first ?? last ?? newest).replace(' ', 'T');
+    const issued = currentIssueTime ?? max;
 
     if (calendar) calendar.destroy();
     calendar = new Calendar(document.getElementById('calendar'), {
-        min: first.replace(' ', 'T'), max: last.replace(' ', 'T'), value: issued,
+        min, max, value: issued,
         onChange: (value) => {
             currentIssueTime = value;
             load(id, markerType, srcId, value);
