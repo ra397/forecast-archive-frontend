@@ -32,11 +32,17 @@ function render() {
     if (!current) return;
     const v = getVariable();
     panel.clear();
-    for (const f of current.data.forecasts) {
-        const xs = hourlyUnixTimes(f.issued, f.discharge.length);
-        if (!panel.add(f.issued, { x: xs, y: f[v] })) toast("error", "Too many forecasts to plot");
+
+    const forecasts = current.data.forecasts;
+    const baseIssued = forecasts[0]['issued'];
+
+    for (const run of forecasts) {
+        const offsetHours = run === forecasts[0] ? 0 : hoursBetween(baseIssued, run.issued);
+        const label = offsetHours === 0 ? formatIssued(run.issued) : `+${offsetHours}h`;
+        const xs = hourlyUnixTimes(run.issued, run.discharge.length);
+        if (!panel.add(label, { x: xs, y: run[v] })) toast("error", "Too many forecasts to plot");
     }
-    if (current.observed) panel.add(current.id, { x: current.observed.timestamps, y: current.observed[v] }, { dashed: false, color: "#000" });
+    if (current.observed) panel.add("Observed", { x: current.observed.timestamps, y: current.observed[v] }, { dashed: false, color: "#000" });
     panel.show();
 }
 
@@ -51,7 +57,9 @@ async function load(id, markerType, srcId, issued) {
     const xs = hourlyUnixTimes(last.issued, last.discharge.length);
     const ymd = (t) => new Date(t * 1000).toLocaleDateString("en-CA").replaceAll("-", "");
 
-    const observed = await getObserved(markerType, srcId, ymd(xs[0]), ymd(xs.at(-1)));
+    const FIVE_DAYS = 5 * 24 * 60 * 60;
+
+    const observed = await getObserved(markerType, srcId, ymd(xs[0] - FIVE_DAYS), ymd(xs.at(-1)));
     if (seq !== requestSeq) return;
     if (!observed) toast("error", "Could not load observed data");
 
@@ -117,4 +125,27 @@ if (riverObjects) {
     });
 } else {
     toast("error", "Could not load river objects");
+}
+
+function parseIssued(s) {
+    const iso = s.trim()
+        .replace(' ', 'T')
+        .replace(/([+-]\d{2})(\d{2})?$/, (_, h, m) => `${h}:${m || '00'}`);
+    const d = new Date(iso);
+    if (isNaN(d)) throw new Error(`Invalid datetime: ${s}`);
+    return d;
+}
+
+function hoursBetween(start, end) {
+    const ms = parseIssued(end) - parseIssued(start);
+    return Math.trunc(ms / 3_600_000);
+}
+
+function formatIssued(s) {
+    return parseIssued(s).toLocaleString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+    });
 }
